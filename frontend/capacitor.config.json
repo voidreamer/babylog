@@ -5,9 +5,7 @@
   "server": {
     "allowNavigation": [
       "*.cloudfront.net",
-      "*.amazonaws.com",
-      "*.supabase.co",
-      "*.supabase.com"
+      "*.amazonaws.com"
     ]
   },
   "ios": {

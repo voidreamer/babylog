@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
 import { resizeImage } from './imageResize';
-import { supabase } from '../lib/supabase';
 import { api } from '../api/client';
 
 /**
@@ -48,41 +47,11 @@ export async function pickPhoto(): Promise<File | null> {
 }
 
 /**
- * Resize and upload a profile photo to Supabase Storage.
- * Returns the public URL of the uploaded photo.
+ * Resize and upload a profile photo, and show it on the baby.
  */
-export async function uploadProfilePhoto(
-    file: File,
-    babyId: number,
-    userId: string,
-): Promise<string> {
+export async function uploadProfilePhoto(file: File, babyId: number): Promise<void> {
     // Resize to 512px max, 0.85 quality
     const resized = await resizeImage(file, 512, 0.85);
-    const timestamp = Date.now();
-    const path = `${userId}/${babyId}/profile_${timestamp}.jpg`;
-
-    const { error: uploadError } = await supabase.storage
-        .from('photos')
-        .upload(path, resized, {
-            contentType: 'image/jpeg',
-            upsert: true,
-        });
-
-    if (uploadError) {
-        if (uploadError.message?.includes('Bucket not found')) {
-            throw new Error('Photo storage is not configured. Please create a "photos" bucket in Supabase Storage.');
-        }
-        throw new Error(`Upload failed: ${uploadError.message}`);
-    }
-
-    const { data: urlData } = supabase.storage
-        .from('photos')
-        .getPublicUrl(path);
-
-    const publicUrl = urlData.publicUrl;
-
-    // Update baby record with the new photo URL
-    await api.updateBaby(babyId, { profile_photo_url: publicUrl });
-
-    return publicUrl;
+    const url = await api.uploadPhoto(babyId, resized);
+    await api.updateBaby(babyId, { profile_photo_url: url });
 }

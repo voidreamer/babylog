@@ -173,8 +173,6 @@ export default defineConfig({
                     'framer': ['framer-motion'],
                     // Date utilities
                     'date-fns': ['date-fns'],
-                    // Supabase auth — loaded async after initial render
-                    'supabase': ['@supabase/supabase-js'],
                     // i18n runtime
                     'i18n': ['i18next', 'react-i18next'],
                     // React core (shared, cached aggressively)

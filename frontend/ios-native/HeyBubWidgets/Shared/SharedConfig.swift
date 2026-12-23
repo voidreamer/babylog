@@ -11,12 +11,8 @@ enum SharedConfig {
 }
 
 enum SharedKeys {
-    static let accessToken = "babylog.accessToken"
-    static let refreshToken = "babylog.refreshToken"
-    static let expiresAt = "babylog.expiresAt"
+    static let token = "babylog.token"
     static let apiBaseUrl = "babylog.apiBaseUrl"
-    static let supabaseUrl = "babylog.supabaseUrl"
-    static let supabaseAnonKey = "babylog.supabaseAnonKey"
     static let selectedBabyId = "babylog.selectedBabyId"
     static let selectedBabyName = "babylog.selectedBabyName"
     static let pendingActionsFile = "pending_actions.json"

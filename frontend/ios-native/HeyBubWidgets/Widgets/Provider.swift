@@ -36,7 +36,7 @@ struct BabyProvider: TimelineProvider {
 
     private func load() async -> BabyEntry {
         let client = BabylogClient.shared
-        let signedIn = SharedKeychain.read(key: SharedKeys.accessToken) != nil
+        let signedIn = SharedKeychain.read(key: SharedKeys.token) != nil
         guard signedIn, client.selectedBabyId != nil else {
             return BabyEntry(date: .now, babyName: nil,
                              lastFeedingAt: nil, lastDiaperAt: nil,

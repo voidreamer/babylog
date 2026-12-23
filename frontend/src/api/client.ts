@@ -2,13 +2,7 @@
 const isDev = import.meta.env.DEV;
 const log = (...args: any[]) => isDev && console.log(...args);
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
-
-if (!API_BASE && import.meta.env.PROD) {
-    console.error('CRITICAL: VITE_API_URL environment variable is not set in production!');
-}
-
-import { supabase } from '../lib/supabase';
+import { API_BASE, getSession, sessionRejected } from '../lib/session';
 import { captureException } from '../utils/analytics';
 import {
     isOnline,
@@ -22,6 +16,10 @@ import {
     cacheMedications, getCachedMedications,
     cacheGrowthRecords, getCachedGrowthRecords
 } from '../utils/offlineStorage';
+
+if (!API_BASE && import.meta.env.PROD) {
+    console.error('CRITICAL: VITE_API_URL environment variable is not set in production!');
+}
 
 // ---------------------------------------------------------------------------
 // Offline helpers
@@ -210,8 +208,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 class ApiClient {
     async getAuthHeaders(): Promise<Record<string, string>> {
-        const { data: { session } } = await supabase.auth.getSession();
-        const token = session?.access_token;
+        const token = getSession()?.token;
         return {
             'Content-Type': 'application/json',
             ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
@@ -240,6 +237,7 @@ class ApiClient {
 
     private async requestOnce(endpoint: string, options: RequestOptions = {}): Promise<any> {
         const url = `${API_BASE}/api${endpoint}`;
+        const token = getSession()?.token;
         const authHeaders = await this.getAuthHeaders();
         const headers = { ...authHeaders, ...options.headers };
 
@@ -255,6 +253,7 @@ class ApiClient {
         }
 
         if (response.status === 401) {
+            if (token) sessionRejected(token);
             const errorBody = await response.text();
             throw new Error('Unauthorized: ' + errorBody);
         }
@@ -345,6 +344,16 @@ class ApiClient {
 
     async updateBaby(id: number, data: any): Promise<any> {
         return this.request(`/babies/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    }
+
+    /** Upload a JPEG for a baby and return its address. */
+    async uploadPhoto(babyId: number, photo: Blob): Promise<string> {
+        const { path } = await this.request(`/photos/?baby_id=${babyId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'image/jpeg' },
+            body: photo,
+        });
+        return `${API_BASE}/api${path}`;
     }
 
     async deleteBaby(id: number): Promise<any> {

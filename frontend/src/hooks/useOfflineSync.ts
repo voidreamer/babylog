@@ -84,7 +84,8 @@ export function useOfflineSync(): UseOfflineSyncReturn {
                     log('Successfully synced action:', action.type);
                 } catch (error: any) {
                     log('Failed to sync action:', action, error);
-                    if (error.message?.includes('Unauthorized')) { await removeSyncAction(action.id); continue; }
+                    // Signed out: keep everything for after the next sign-in
+                    if (error.message?.includes('Unauthorized')) break;
                     await updateSyncActionRetry(action.id);
                 }
             }

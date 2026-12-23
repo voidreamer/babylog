@@ -1,12 +1,8 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export interface SetSessionPayload {
-    accessToken: string;
-    refreshToken: string;
-    expiresAt: number;
+    token: string;
     apiBaseUrl: string;
-    supabaseUrl: string;
-    supabaseAnonKey: string;
 }
 
 export interface SetSelectedBabyPayload {

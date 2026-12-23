@@ -7,9 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import TestingSessionLocal
-from jose import jwt
 
-from app import auth
 from app.auth import get_current_user
 from app.main import app
 from app.models import Baby, WatchDevice
@@ -167,15 +165,12 @@ class TestAccess:
             db.commit()
         assert client.get("/watch/sleep", headers=nanny_watch).status_code == 404
 
-    def test_tokens_are_not_interchangeable(self, client, watch, baby_id, monkeypatch):
+    def test_tokens_are_not_interchangeable(self, client, auth_headers, watch, baby_id):
         """A watch token opens nothing else, and a login token doesn't open the watch endpoints."""
         app.dependency_overrides.pop(get_current_user)
-        monkeypatch.setattr(auth.settings, "supabase_jwt_secret", "test-secret")
-        claims = {"sub": "parent", "email": "parent@example.com", "aud": "authenticated"}
-        login = {"Authorization": f"Bearer {jwt.encode(claims, 'test-secret', algorithm='HS256')}"}
 
-        assert client.get("/babies/", headers=login).status_code == 200
-        assert client.get("/watch/sleep", headers=login).status_code == 401
+        assert client.get("/babies/", headers=auth_headers).status_code == 200
+        assert client.get("/watch/sleep", headers=auth_headers).status_code == 401
 
         assert client.get("/watch/sleep", headers=watch).status_code == 200
         for path in ("/babies/", f"/sleeps/?baby_id={baby_id}", "/watch/devices"):

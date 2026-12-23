@@ -10,41 +10,28 @@ public class BabylogBridge: CAPPlugin {
 
     @objc func setSession(_ call: CAPPluginCall) {
         guard
-            let accessToken = call.getString("accessToken"),
-            let refreshToken = call.getString("refreshToken"),
-            let apiBaseUrl = call.getString("apiBaseUrl"),
-            let supabaseUrl = call.getString("supabaseUrl"),
-            let supabaseAnonKey = call.getString("supabaseAnonKey")
+            let token = call.getString("token"),
+            let apiBaseUrl = call.getString("apiBaseUrl")
         else {
             call.reject("Missing required session fields")
             return
         }
-        let expiresAt = call.getDouble("expiresAt") ?? 0
 
         do {
-            try SharedKeychain.write(key: SharedKeys.accessToken, value: accessToken)
-            try SharedKeychain.write(key: SharedKeys.refreshToken, value: refreshToken)
+            try SharedKeychain.write(key: SharedKeys.token, value: token)
         } catch {
             call.reject("Keychain write failed: \(error.localizedDescription)")
             return
         }
-
-        let defaults = SharedDefaults.suite
-        defaults?.set(expiresAt, forKey: SharedKeys.expiresAt)
-        defaults?.set(apiBaseUrl, forKey: SharedKeys.apiBaseUrl)
-        defaults?.set(supabaseUrl, forKey: SharedKeys.supabaseUrl)
-        defaults?.set(supabaseAnonKey, forKey: SharedKeys.supabaseAnonKey)
+        SharedDefaults.suite?.set(apiBaseUrl, forKey: SharedKeys.apiBaseUrl)
 
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
 
     @objc func clearSession(_ call: CAPPluginCall) {
-        try? SharedKeychain.delete(key: SharedKeys.accessToken)
-        try? SharedKeychain.delete(key: SharedKeys.refreshToken)
-        let defaults = SharedDefaults.suite
-        defaults?.removeObject(forKey: SharedKeys.expiresAt)
-        // Keep apiBaseUrl / supabase config — they're not secrets.
+        try? SharedKeychain.delete(key: SharedKeys.token)
+        // Keep apiBaseUrl — it's not a secret.
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
