@@ -8,7 +8,7 @@ from ..auth import get_current_user
 from ..config import get_settings
 from ..database import get_db
 from ..logging_config import get_logger
-from ..models import AnalyticsEvent, Baby, PushSubscription, User, utc_now
+from ..models import AnalyticsEvent, Baby, PushSubscription, User, WatchDevice, utc_now
 from ..rate_limit import RATE_READ, RATE_WRITE, limiter
 from .subscription import get_or_create_user
 
@@ -87,13 +87,16 @@ async def delete_account(
     # 3. Delete push subscriptions
     db.query(PushSubscription).filter(PushSubscription.user_id == user_id).delete()
 
-    # 4. Delete user record
+    # 4. Delete watches paired to other people's babies (own babies cascade above)
+    db.query(WatchDevice).filter(WatchDevice.user_id == user_id).delete()
+
+    # 5. Delete user record
     db.query(User).filter(User.user_id == user_id).delete()
 
     db.commit()
     logger.info("Deleted user account", extra={"user_id": user_id})
 
-    # 5. Delete Supabase auth user (best-effort, don't fail if this errors)
+    # 6. Delete Supabase auth user (best-effort, don't fail if this errors)
     if settings.supabase_url and settings.supabase_service_key:
         try:
             supabase_user_id = user.get("sub")

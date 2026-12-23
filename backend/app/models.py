@@ -79,6 +79,7 @@ class Baby(Base):
     baths = relationship("Bath", back_populates="baby", cascade="all, delete-orphan")
     supplements = relationship("Supplement", back_populates="baby", cascade="all, delete-orphan")
     solids = relationship("Solid", back_populates="baby", cascade="all, delete-orphan")
+    watch_devices = relationship("WatchDevice", back_populates="baby", cascade="all, delete-orphan")
 
 
 class Feeding(Base):
@@ -387,3 +388,27 @@ class PushSubscription(Base):
     p256dh_key = Column(String, nullable=False)
     auth_key = Column(String, nullable=False)
     created_at = Column(DateTime, default=utc_now)
+
+
+# ============================================================================
+# Smartwatch Models
+# ============================================================================
+
+
+class WatchDevice(Base):
+    """A smartwatch that can log sleep for one baby. Inert until a user confirms its code."""
+
+    __tablename__ = "watch_devices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(64), unique=True, index=True, nullable=False)  # SHA-256; the token itself is not stored
+    code = Column(String(6), unique=True, index=True, nullable=True)  # Cleared once confirmed
+    code_expires_at = Column(DateTime, nullable=False)
+    # Set when confirmed. The email is kept because shared babies are matched by email.
+    user_id = Column(String, index=True, nullable=True)
+    user_email = Column(String, nullable=True)
+    baby_id = Column(Integer, ForeignKey("babies.id"), index=True, nullable=True)
+    linked_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=utc_now)
+
+    baby = relationship("Baby", back_populates="watch_devices")

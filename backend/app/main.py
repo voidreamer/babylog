@@ -30,6 +30,7 @@ from .routers import (
     telegram,
     users,
     voice,
+    watch,
 )
 
 # Configure structured JSON logging
@@ -104,6 +105,7 @@ app.include_router(rest_planner.router)
 app.include_router(users.router)
 app.include_router(voice.router)
 app.include_router(telegram.router)
+app.include_router(watch.router)
 
 
 # Request logging middleware
@@ -167,6 +169,8 @@ async def add_cache_control(request: Request, call_next):
         response.headers["Cache-Control"] = "private, max-age=60"
     elif "/events/timeline" in path or path == "/health":
         response.headers["Cache-Control"] = "no-cache"
+    elif "/watch/" in path:
+        response.headers["Cache-Control"] = "no-store"
 
     return response
 
