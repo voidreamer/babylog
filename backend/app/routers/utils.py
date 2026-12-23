@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
-from ..models import Baby
+from ..models import Baby, Sleep
 
 
 def baby_access_filter(user_id: str, user_email: str, db: Session):
@@ -55,3 +55,21 @@ def require_write_access(role: str):
     """Raise 403 if the role is 'viewer' (read-only access)."""
     if role == "viewer":
         raise HTTPException(status_code=403, detail="Viewers cannot modify data. Ask the owner to upgrade your role.")
+
+
+def get_active_sleep(db: Session, baby_id: int, lock: bool = False) -> Sleep | None:
+    """Return the sleep in progress, if any.
+
+    Pass lock=True before starting a sleep: it holds the baby row until commit, so two
+    people pressing start at the same moment can't both open one.
+    """
+    if lock:
+        # key_share: don't block other inserts that only reference this baby
+        db.query(Baby.id).filter(Baby.id == baby_id).with_for_update(key_share=True).first()
+
+    return (
+        db.query(Sleep)
+        .filter(Sleep.baby_id == baby_id, Sleep.end_time.is_(None))
+        .order_by(Sleep.start_time.desc())
+        .first()
+    )

@@ -752,3 +752,40 @@ class PhotoUploadResponse(BaseModel):
 
 class TelegramLinkRequest(BaseModel):
     chat_id: str
+
+
+# ============================================================================
+# Smartwatch Schemas
+# ============================================================================
+
+
+class WatchPairResponse(BaseModel):
+    token: str
+    code: str
+    expires_in: int  # seconds
+
+
+class WatchPairConfirm(BaseModel):
+    code: str = Field(..., max_length=20)
+    baby_id: int
+
+
+class WatchDeviceResponse(BaseModel):
+    id: int
+    baby_id: int
+    baby_name: str
+    linked_at: datetime
+
+    model_config = ConfigDict(json_encoders={datetime: serialize_datetime})
+
+
+class WatchSleepEvent(BaseModel):
+    at: int  # When the button was pressed, in epoch seconds
+
+
+class WatchSleepState(BaseModel):
+    paired: bool
+    baby_name: str | None = None
+    sleeping: bool = False
+    since: int | None = None  # When the baby fell asleep or woke up, in epoch seconds
+    changed: bool = False  # Whether this request started or ended a sleep

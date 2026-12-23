@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user, get_user_email
@@ -9,7 +9,7 @@ from ..logging_config import get_logger
 from ..models import Baby, Sleep
 from ..rate_limit import RATE_READ, RATE_WRITE, limiter
 from ..schemas import SleepCreate, SleepResponse, SleepUpdate
-from .utils import baby_access_filter, require_write_access, verify_baby_access
+from .utils import baby_access_filter, get_active_sleep, require_write_access, verify_baby_access
 
 logger = get_logger(__name__)
 
@@ -86,15 +86,22 @@ def get_sleep(
 @limiter.limit(RATE_WRITE)
 def create_sleep(
     request: Request,
+    response: Response,
     sleep_data: SleepCreate,
     user: dict = Depends(get_current_user),
     user_email: str = Depends(get_user_email),
     db: Session = Depends(get_db),
 ):
-    """Start or log a sleep session."""
+    """Start or log a sleep session. Starting while one is in progress returns that one."""
     user_id = user.get("sub")
     baby, role = verify_baby_access(db, sleep_data.baby_id, user_id, user_email)
     require_write_access(role)
+
+    if sleep_data.end_time is None:
+        active = get_active_sleep(db, baby.id, lock=True)
+        if active:
+            response.status_code = status.HTTP_200_OK
+            return active
 
     sleep = Sleep(
         baby_id=sleep_data.baby_id,
