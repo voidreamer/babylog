@@ -84,7 +84,7 @@ To verify:
 1. **Auth handoff**: launch app, sign in. In Xcode → Window → Devices and Simulators → select device → installed apps → HeyBub → Download Container → inspect `AppData/Containers/Shared/AppGroup/<UUID>` for `Library/Preferences/group.com.heybub.app.shared.plist` containing `babylog.selectedBabyId`, etc.
 2. **Widget**: long-press home screen → `+` → search "HeyBub" → add Diaper widget. Tap "Wet" — open the app, the diaper appears in the timeline within ~1 s.
 3. **Siri**: Settings → Siri & Search → HeyBub → confirm shortcuts. Say "Hey Siri, log baby diaper in HeyBub" — Siri should respond "Logged a mixed diaper."
-4. **Offline**: enable airplane mode, fire all four Siri commands and a widget tap. Disable airplane mode, foreground the app — within ~5 s the queue drains and entries appear in Supabase.
+4. **Offline**: enable airplane mode, fire all four Siri commands and a widget tap. Disable airplane mode, foreground the app — within ~5 s the queue drains and entries appear in the timeline.
 
 ## 8. Useful debugging
 

@@ -31,7 +31,6 @@
         "@fontsource-variable/quicksand": "^5.2.10",
         "@fontsource/instrument-serif": "^5.2.8",
         "@sentry/react": "^10.47.0",
-        "@supabase/supabase-js": "^2.95.3",
         "date-fns": "^3.0.0",
         "framer-motion": "^12.38.0",
         "i18next": "^26.0.6",

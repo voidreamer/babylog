@@ -733,16 +733,39 @@ class PushNotificationSend(BaseModel):
 # ============================================================================
 
 
-class PhotoUploadRequest(BaseModel):
-    filename: str
-    content_type: str = "image/jpeg"
-    baby_id: int
-
-
 class PhotoUploadResponse(BaseModel):
-    upload_url: str
-    storage_key: str
-    public_url: str
+    path: str
+
+
+# ============================================================================
+# Login Schemas
+# ============================================================================
+
+
+class GoogleLoginStart(BaseModel):
+    redirect_uri: str = Field(..., max_length=500)
+
+
+class GoogleLoginStartResponse(BaseModel):
+    url: str
+    state: str
+    verifier: str
+
+
+class GoogleLoginFinish(BaseModel):
+    code: str = Field(..., max_length=2000)
+    verifier: str = Field(..., max_length=200)
+    redirect_uri: str = Field(..., max_length=500)
+
+
+class LoginUser(BaseModel):
+    id: str
+    email: str
+
+
+class LoginResponse(BaseModel):
+    token: str
+    user: LoginUser
 
 
 # ============================================================================

@@ -3,7 +3,6 @@ mangum>=0.17.0
 # <2.1: 2.1 makes psycopg 3 the default driver for postgresql:// URLs; we ship psycopg2
 sqlalchemy>=2.0.0,<2.1
 psycopg2-binary>=2.9.0
-python-jose[cryptography]>=3.3.0
 pydantic>=2.0.0
 pydantic-settings>=2.0.0
 httpx>=0.25.0

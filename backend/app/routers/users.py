@@ -1,14 +1,12 @@
 """User profile endpoints for onboarding/tour state and account deletion."""
 
-import httpx
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
-from ..config import get_settings
 from ..database import get_db
 from ..logging_config import get_logger
-from ..models import AnalyticsEvent, Baby, PushSubscription, User, WatchDevice, utc_now
+from ..models import AnalyticsEvent, AuthSession, Baby, PushSubscription, User, WatchDevice, utc_now
 from ..rate_limit import RATE_READ, RATE_WRITE, limiter
 from .subscription import get_or_create_user
 
@@ -74,7 +72,6 @@ async def delete_account(
 ):
     """Delete user account and all associated data. Apple App Store requirement."""
     user_id = user.get("sub") or user.get("user_id")
-    settings = get_settings()
 
     # 1. Delete all babies owned by this user (cascades to feedings, diapers, sleeps, etc.)
     babies = db.query(Baby).filter(Baby.user_id == user_id).all()
@@ -90,26 +87,13 @@ async def delete_account(
     # 4. Delete watches paired to other people's babies (own babies cascade above)
     db.query(WatchDevice).filter(WatchDevice.user_id == user_id).delete()
 
-    # 5. Delete user record
+    # 5. Sign out every device
+    db.query(AuthSession).filter(AuthSession.user_id == user_id).delete()
+
+    # 6. Delete user record
     db.query(User).filter(User.user_id == user_id).delete()
 
     db.commit()
     logger.info("Deleted user account", extra={"user_id": user_id})
-
-    # 6. Delete Supabase auth user (best-effort, don't fail if this errors)
-    if settings.supabase_url and settings.supabase_service_key:
-        try:
-            supabase_user_id = user.get("sub")
-            async with httpx.AsyncClient() as client:
-                await client.delete(
-                    f"{settings.supabase_url}/auth/v1/admin/users/{supabase_user_id}",
-                    headers={
-                        "Authorization": f"Bearer {settings.supabase_service_key}",
-                        "apikey": settings.supabase_service_key,
-                    },
-                )
-        except Exception as e:
-            # Log but don't fail — DB data is already gone
-            logger.warning("Failed to delete Supabase auth user", extra={"user_id": user_id, "error": str(e)})
 
     return {"ok": True, "message": "Account and all data deleted"}

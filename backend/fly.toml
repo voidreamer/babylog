@@ -2,10 +2,10 @@
 #
 # First deploy:
 #   fly launch --no-deploy   (or: fly apps create heybub-api)
-#   fly secrets set DATABASE_URL=... SUPABASE_JWT_SECRET=... CORS_ORIGINS=... \
+#   fly secrets set DATABASE_URL=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... CORS_ORIGINS=... \
 #     STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... STRIPE_PRICE_MONTHLY=... \
-#     STRIPE_PRICE_YEARLY=... GROQ_API_KEY=... SENTRY_DSN=... SUPABASE_URL=... \
-#     SUPABASE_SERVICE_KEY=... ADMIN_API_KEY=... ENVIRONMENT=production
+#     STRIPE_PRICE_YEARLY=... GROQ_API_KEY=... SENTRY_DSN=... \
+#     ADMIN_API_KEY=... ENVIRONMENT=production
 #   fly deploy
 #
 # primary_region must match the Supabase project's region (DB round-trips

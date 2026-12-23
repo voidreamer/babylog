@@ -33,7 +33,7 @@ A serverless baby tracking application built with FastAPI and React, deployed on
 
 **Infrastructure**
 - Supabase PostgreSQL
-- Supabase Auth
+- Google sign-in, with our own sessions (`backend/app/auth.py`)
 - AWS S3 + CloudFront for static hosting
 - Terraform for IaC
 - GitHub Actions CI/CD
@@ -45,7 +45,7 @@ backend/           FastAPI application
   app/
     routers/       API endpoints by domain
     models.py      SQLAlchemy models
-    auth.py        JWT authentication
+    auth.py        Sessions (sign-in is in routers/auth.py)
   alembic/         Database migrations
 
 frontend/          React application
@@ -70,8 +70,11 @@ pip install -r requirements.txt
 Create `.env` with:
 ```
 DATABASE_URL=postgresql://user:pass@localhost:5432/babylog
-SUPABASE_JWT_SECRET=your-jwt-secret
+DEV_LOGIN=true
 ```
+
+With `DEV_LOGIN=true`, "Sign in with Google" signs in a test user, so no Google setup is
+needed. To use real Google accounts, see `backend/.env.example`.
 
 Run:
 ```bash

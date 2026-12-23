@@ -6,9 +6,11 @@ import os
 
 # Hermetic test config: env vars beat any local .env, and they must be set
 # BEFORE app modules import Settings. Keeps local runs identical to CI
-# (dev-mode auth bypass, no Sentry events, no real Stripe keys).
+# (no real Google sign-in, no Sentry events, no real Stripe keys).
 os.environ["ENVIRONMENT"] = "test"
-os.environ["SUPABASE_JWT_SECRET"] = ""
+os.environ["GOOGLE_CLIENT_ID"] = "test-client-id"
+os.environ["GOOGLE_CLIENT_SECRET"] = "test-client-secret"
+os.environ["DEV_LOGIN"] = "false"
 os.environ["SENTRY_DSN"] = ""
 os.environ["STRIPE_SECRET_KEY"] = ""
 os.environ["STRIPE_WEBHOOK_SECRET"] = ""
@@ -20,8 +22,10 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app.auth import create_session  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import User  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
 
 # Disable rate limiting in tests — TestClient shares one IP across all requests
@@ -79,9 +83,13 @@ def client(test_db):
 
 
 @pytest.fixture
-def auth_headers():
-    """Mock authentication headers for testing."""
-    return {"Authorization": "Bearer test-token"}
+def auth_headers(test_db):
+    """Headers of a signed-in user."""
+    with TestingSessionLocal() as db:
+        db.add(User(user_id="test-user", email="test@example.com"))
+        token = create_session(db, "test-user")
+        db.commit()
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture

@@ -16,6 +16,7 @@ from .routers import (
     activities,
     admin,
     analytics,
+    auth,
     babies,
     billing,
     diapers,
@@ -23,6 +24,7 @@ from .routers import (
     export,
     feedings,
     health,
+    photos,
     pumpings,
     rest_planner,
     sleeps,
@@ -59,7 +61,7 @@ app = FastAPI(
     title="HeyBub Baby Tracker API",
     description="API for tracking baby sleep, feeding, and diaper changes",
     version="1.0.0",
-    root_path="/api" if settings.environment in ("prod", "staging") else "",
+    root_path="/api",  # Every route answers with and without this prefix
 )
 
 # Add rate limiter to app state
@@ -87,8 +89,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
 )
 
-# Include routers (root_path handles /api prefix in production)
+# Include routers
+app.include_router(auth.router)
 app.include_router(babies.router)
+app.include_router(photos.router)
 app.include_router(feedings.router)
 app.include_router(diapers.router)
 app.include_router(sleeps.router)
@@ -112,23 +116,6 @@ app.include_router(watch.router)
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     request_id = request.headers.get("x-request-id", str(uuid.uuid4()))
-    # Extract user_id from Authorization header (JWT sub claim) without full verification
-    user_id = "anonymous"
-    auth = request.headers.get("authorization", "")
-    if auth.startswith("Bearer ") and auth.count(".") == 2:
-        import base64
-        import json as _json
-
-        try:
-            payload = auth.split(".")[1]
-            # Fix base64 padding
-            payload += "=" * (-len(payload) % 4)
-            claims = _json.loads(base64.urlsafe_b64decode(payload))
-            user_id = claims.get("sub", "anonymous")
-        except (ValueError, IndexError, UnicodeDecodeError):
-            # Malformed token — request logging still proceeds as anonymous
-            pass
-
     start = time.perf_counter()
     response = await call_next(request)
     duration_ms = round((time.perf_counter() - start) * 1000, 1)
@@ -144,7 +131,7 @@ async def log_requests(request: Request, call_next):
             "path": request.url.path,
             "status_code": response.status_code,
             "duration_ms": duration_ms,
-            "user_id": user_id,
+            "user_id": getattr(request.state, "user_id", "anonymous"),
         },
     )
     response.headers["X-Request-Id"] = request_id

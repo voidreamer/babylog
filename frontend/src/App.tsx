@@ -471,11 +471,7 @@ function SettingsPage({ user, isDark, toggleTheme, isPremium, hasStripeSubscript
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-    const { user, loading } = useAuth();
-
-    if (loading) {
-        return <LoadingSpinner text="Getting things ready..." />;
-    }
+    const { user } = useAuth();
 
     if (!user) {
         return <Navigate to="/login" replace />;
@@ -484,12 +480,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return children;
 }
 
-function buildHubUrl(session: { access_token?: string; refresh_token?: string } | null, theme: string) {
+function buildHubUrl(theme: string) {
     const url = new URL('https://heybub.app');
-    if (session?.access_token && session?.refresh_token) {
-        url.searchParams.set('auth_relay', session.access_token);
-        url.searchParams.set('refresh_token', session.refresh_token);
-    }
     if (theme) {
         url.searchParams.set('theme', theme);
     }
@@ -499,7 +491,7 @@ function buildHubUrl(session: { access_token?: string; refresh_token?: string } 
 function MainApp() {
     const { t, i18n } = useTranslation('common');
     const moonlight = useMoonlightFlag();
-    const { user, session, logout } = useAuth();
+    const { user, logout } = useAuth();
     const { babies, loading: babiesLoading, refresh } = useBaby();
     const { online, syncing, pendingCount, syncPendingChanges } = useOfflineSync();
     const [activeTab, setActiveTab] = useState('home');
@@ -873,7 +865,7 @@ function MainApp() {
                             onUpgrade={() => setShowUpgradeDialog(true)}
                             onManage={handleManageSubscription}
                             setActiveTab={setActiveTab}
-                            hubUrl={buildHubUrl(session, theme)}
+                            hubUrl={buildHubUrl(theme)}
                             onRefreshBabies={refresh}
                             onReplayOnboarding={() => {
                                 setShowTour(true);

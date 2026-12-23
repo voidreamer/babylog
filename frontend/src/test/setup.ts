@@ -21,7 +21,7 @@ i18n.use(initReactI18next).init({
 });
 
 // Mock import.meta.env
-vi.stubGlobal('import', { meta: { env: { DEV: true, VITE_API_URL: 'http://localhost:8000', VITE_SUPABASE_URL: 'https://test.supabase.co', VITE_SUPABASE_ANON_KEY: 'test-key' } } });
+vi.stubGlobal('import', { meta: { env: { DEV: true, VITE_API_URL: 'http://localhost:8000' } } });
 
 // Mock localStorage
 const localStorageMock = (() => {

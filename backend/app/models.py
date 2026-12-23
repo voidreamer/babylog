@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, LargeBinary, Numeric, String
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import relationship
 
@@ -20,13 +20,14 @@ def utc_now():
 class User(Base):
     """
     User model to store user-specific data.
-    The user_id comes from Cognito (sub claim).
+    The user_id is ours. Older accounts keep the one from the login they were created with.
     """
 
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(String, unique=True, index=True, nullable=False)  # Cognito sub
+    user_id = Column(String, unique=True, index=True, nullable=False)
+    google_sub = Column(String, unique=True, index=True, nullable=True)  # Google account, set at sign-in
     email = Column(String, index=True, nullable=True)
     is_premium = Column(Boolean, default=False, nullable=False)
     premium_since = Column(DateTime, nullable=True)  # When premium was activated
@@ -40,6 +41,18 @@ class User(Base):
     onboarding_completed_at = Column(DateTime, nullable=True)
     tour_completed_at = Column(DateTime, nullable=True)
     telegram_chat_id = Column(String, nullable=True, index=True)
+
+
+class AuthSession(Base):
+    """A signed-in device. See app/auth.py."""
+
+    __tablename__ = "auth_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(64), unique=True, index=True, nullable=False)
+    user_id = Column(String, index=True, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=utc_now)
 
 
 class Baby(Base):
@@ -80,6 +93,19 @@ class Baby(Base):
     supplements = relationship("Supplement", back_populates="baby", cascade="all, delete-orphan")
     solids = relationship("Solid", back_populates="baby", cascade="all, delete-orphan")
     watch_devices = relationship("WatchDevice", back_populates="baby", cascade="all, delete-orphan")
+    photos = relationship("BabyPhoto", back_populates="baby", cascade="all, delete-orphan")
+
+
+class BabyPhoto(Base):
+    __tablename__ = "baby_photos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(64), unique=True, index=True, nullable=False)  # Random; part of the public address
+    baby_id = Column(Integer, ForeignKey("babies.id"), index=True, nullable=False)
+    data = Column(LargeBinary, nullable=False)  # JPEG
+    created_at = Column(DateTime, default=utc_now)
+
+    baby = relationship("Baby", back_populates="photos")
 
 
 class Feeding(Base):

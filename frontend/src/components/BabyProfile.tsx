@@ -5,7 +5,6 @@ import { ArrowLeft, Camera } from 'lucide-react';
 import { toast } from 'sonner';
 import { useBaby } from '../hooks/useBaby';
 import { api } from '../api/client';
-import { supabase } from '../lib/supabase';
 import { pickPhoto, uploadProfilePhoto } from '../utils/photoUpload';
 import BabyAvatar from './BabyAvatar';
 import { formatAgeLabel } from '../utils/ageUtils';
@@ -73,10 +72,7 @@ export default function BabyProfile({ onBack }: BabyProfileProps) {
             const file = await pickPhoto();
             if (!file) return;
 
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) throw new Error('Not authenticated');
-
-            await uploadProfilePhoto(file, selectedBaby.id, user.id);
+            await uploadProfilePhoto(file, selectedBaby.id);
             await refresh();
             toast.success(t('settings:babyProfile.photoUpdated'));
         } catch (err: any) {

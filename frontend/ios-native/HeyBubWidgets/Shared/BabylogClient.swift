@@ -10,17 +10,14 @@ enum BabylogClientError: Error {
 }
 
 /// HTTP client used by both the widget timeline provider and the App Intents.
-/// Reads tokens from the shared Keychain, refreshes via Supabase when needed,
-/// and queues offline writes through `PendingQueue` so the main app can drain
-/// them later via the existing `PENDING_SYNC` pipeline.
+/// Reads the session token from the shared Keychain, and queues offline writes
+/// through `PendingQueue` so the main app can drain them later via the existing `PENDING_SYNC` pipeline.
 struct BabylogClient {
     static let shared = BabylogClient()
 
     private var defaults: UserDefaults? { SharedDefaults.suite }
 
     var apiBase: String? { defaults?.string(forKey: SharedKeys.apiBaseUrl) }
-    var supabaseUrl: String? { defaults?.string(forKey: SharedKeys.supabaseUrl) }
-    var supabaseAnonKey: String? { defaults?.string(forKey: SharedKeys.supabaseAnonKey) }
     var selectedBabyId: Int? {
         let id = defaults?.integer(forKey: SharedKeys.selectedBabyId) ?? 0
         return id > 0 ? id : nil
@@ -136,8 +133,10 @@ struct BabylogClient {
         return id
     }
 
-    private func authorizedRequest(_ url: URL, method: String, body: Data? = nil) async throws -> URLRequest {
-        let token = try await ensureAccessToken()
+    private func authorizedRequest(_ url: URL, method: String, body: Data? = nil) throws -> URLRequest {
+        guard let token = SharedKeychain.read(key: SharedKeys.token) else {
+            throw BabylogClientError.missingAuth
+        }
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -151,7 +150,7 @@ struct BabylogClient {
             throw BabylogClientError.missingApiBase
         }
         let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
-        let req = try await authorizedRequest(url, method: "POST", body: payload)
+        let req = try authorizedRequest(url, method: "POST", body: payload)
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
@@ -164,7 +163,7 @@ struct BabylogClient {
         guard let base = apiBase, let url = URL(string: base + endpoint) else {
             throw BabylogClientError.missingApiBase
         }
-        let req = try await authorizedRequest(url, method: "GET")
+        let req = try authorizedRequest(url, method: "GET")
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
@@ -189,45 +188,6 @@ struct BabylogClient {
                 created_at: ISO8601DateFormatter.iso8601Z.string(from: Date())
             ))
         }
-    }
-
-    // MARK: - Token refresh
-
-    /// Returns a non-expired access token; refreshes via Supabase if needed.
-    private func ensureAccessToken() async throws -> String {
-        guard let token = SharedKeychain.read(key: SharedKeys.accessToken) else {
-            throw BabylogClientError.missingAuth
-        }
-        let expiresAt = defaults?.double(forKey: SharedKeys.expiresAt) ?? 0
-        // Refresh if within 60s of expiry
-        if expiresAt > 0 && Date().timeIntervalSince1970 + 60 < expiresAt {
-            return token
-        }
-        return try await refreshAccessToken() ?? token
-    }
-
-    private func refreshAccessToken() async throws -> String? {
-        guard let refresh = SharedKeychain.read(key: SharedKeys.refreshToken),
-              let supabase = supabaseUrl,
-              let anonKey = supabaseAnonKey,
-              let url = URL(string: "\(supabase)/auth/v1/token?grant_type=refresh_token") else {
-            return nil
-        }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue(anonKey, forHTTPHeaderField: "apikey")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["refresh_token": refresh])
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let access = json["access_token"] as? String,
-              let newRefresh = json["refresh_token"] as? String,
-              let expiresIn = json["expires_in"] as? Int else { return nil }
-        try? SharedKeychain.write(key: SharedKeys.accessToken, value: access)
-        try? SharedKeychain.write(key: SharedKeys.refreshToken, value: newRefresh)
-        defaults?.set(Date().timeIntervalSince1970 + Double(expiresIn), forKey: SharedKeys.expiresAt)
-        return access
     }
 }
 

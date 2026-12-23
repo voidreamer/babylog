@@ -15,7 +15,6 @@ button was pressed, so presses made out of range can be replayed later, in order
 Replaying one twice is safe.
 """
 
-import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -23,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from ..auth import get_current_user, get_user_email, security
+from ..auth import get_current_user, get_user_email, hash_token, security, utc_now_naive
 from ..database import get_db
 from ..logging_config import get_logger
 from ..models import Baby, Sleep, WatchDevice
@@ -49,22 +48,13 @@ MAX_CLOCK_SKEW = timedelta(minutes=5)
 MAX_EVENT_AGE = timedelta(days=7)
 
 
-def _now() -> datetime:
-    """Current time as naive UTC, which is how the database stores it."""
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
-def _hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 def get_watch_device(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db),
 ) -> WatchDevice:
     """Authenticate a watch by its own token (not a user login)."""
-    device = db.query(WatchDevice).filter(WatchDevice.token_hash == _hash_token(credentials.credentials)).first()
-    if not device or (device.user_id is None and device.code_expires_at <= _now()):
+    device = db.query(WatchDevice).filter(WatchDevice.token_hash == hash_token(credentials.credentials)).first()
+    if not device or (device.user_id is None and device.code_expires_at <= utc_now_naive()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Watch is not paired")
     return device
 
@@ -79,7 +69,7 @@ def _get_baby_for_logging(db: Session, device: WatchDevice) -> Baby:
 
 
 def _parse_event_time(event: WatchSleepEvent) -> datetime:
-    now = _now()
+    now = utc_now_naive()
     age = now.replace(tzinfo=UTC).timestamp() - event.at
     if age < -MAX_CLOCK_SKEW.total_seconds() or age > MAX_EVENT_AGE.total_seconds():
         raise HTTPException(status_code=422, detail="Time is in the future or more than 7 days old")
@@ -117,7 +107,7 @@ def _sleep_state(db: Session, baby: Baby, changed: bool = False) -> WatchSleepSt
 @limiter.limit(RATE_AUTH)
 def start_pairing(request: Request, db: Session = Depends(get_db)):
     """Issue a watch its token and the code to show. No login: nothing is linked yet."""
-    now = _now()
+    now = utc_now_naive()
     db.query(WatchDevice).filter(WatchDevice.user_id.is_(None), WatchDevice.code_expires_at <= now).delete()
 
     token = secrets.token_urlsafe(32)
@@ -125,7 +115,7 @@ def start_pairing(request: Request, db: Session = Depends(get_db)):
     while db.query(WatchDevice.id).filter(WatchDevice.code == code).first():
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
-    db.add(WatchDevice(token_hash=_hash_token(token), code=code, code_expires_at=now + CODE_TTL))
+    db.add(WatchDevice(token_hash=hash_token(token), code=code, code_expires_at=now + CODE_TTL))
     db.commit()
     return WatchPairResponse(token=token, code=code, expires_in=int(CODE_TTL.total_seconds()))
 
@@ -147,7 +137,7 @@ def confirm_pairing(
     code = data.code.upper().replace(" ", "").replace("-", "")
     device = (
         db.query(WatchDevice)
-        .filter(WatchDevice.code == code, WatchDevice.user_id.is_(None), WatchDevice.code_expires_at > _now())
+        .filter(WatchDevice.code == code, WatchDevice.user_id.is_(None), WatchDevice.code_expires_at > utc_now_naive())
         .first()
     )
     if not device:
@@ -156,7 +146,7 @@ def confirm_pairing(
     device.user_id = user_id
     device.user_email = user_email
     device.baby_id = baby.id
-    device.linked_at = _now()
+    device.linked_at = utc_now_naive()
     device.code = None
     db.commit()
     logger.info("Watch paired", extra={"user_id": user_id, "baby_id": baby.id, "watch_id": device.id})
